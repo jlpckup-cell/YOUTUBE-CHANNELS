@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="./manifest.json">
+<title>Mis Canales PRO</title>
+<style>
+:root{
+  --bg:#0b1220; --bg2:#0f172a; --card:#1e293b; --card2:#334155; --text:#fff; --muted:#94a3b8;
+  --line:rgba(255,255,255,.08); --accent:#ef4444; --good:#22c55e; --warn:#f59e0b; --shadow:0 18px 50px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:Inter,Arial,sans-serif;
+  background:
+    radial-gradient(1100px 540px at 10% -10%, rgba(239,68,68,.18), transparent 45%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+  color:var(--text); padding:14px;
+}
+h1,h2,p{margin:0}
+.top{margin-bottom:12px}
+.subtitle{color:var(--muted);margin-top:6px;font-size:13px;line-height:1.4}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:10px;color:var(--muted);margin-top:8px}
+.cardbox{background:rgba(255,255,255,.05);padding:12px;border-radius:18px;border:1px solid var(--line);box-shadow:var(--shadow);margin-bottom:10px}
+.search,input{width:100%;padding:11px 12px;border-radius:12px;border:none;background:#1e293b;color:#fff;font-size:14px;border:1px solid var(--line)}
+.filters{display:flex;gap:7px;overflow:auto;padding-bottom:2px;margin-top:10px}
+.filter{white-space:nowrap;border:none;border-radius:999px;padding:8px 11px;background:#1e293b;color:#cbd5e1;font-weight:700;font-size:12px}
+.filter.active{background:var(--accent);color:#fff}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.row-item{border:none;display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 10px;border-radius:16px;background:#1e293b;border:1px solid var(--line);color:#fff;cursor:grab;box-shadow:0 8px 18px rgba(0,0,0,.14)}
+.row-item:active{transform:scale(.995)}
+.avatar,.thumb-fallback{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ef4444,#f97316);font-size:18px;object-fit:cover}
+.main{min-width:0}
+.title{font-weight:800;font-size:14px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:11px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions{display:flex;gap:6px;align-items:center}
+.mini{border:none;border-radius:10px;padding:8px 9px;background:#7f1d1d;color:#fee2e2;font-weight:800;font-size:12px}
+.empty{text-align:center;color:var(--muted);padding:18px}
+.small{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.save, .toolbtn{background:var(--good);color:#052e16;border:none;border-radius:12px;padding:11px 12px;font-weight:800;width:100%;margin-top:8px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toolbtn.secondary{background:var(--card2);color:#fff}
+.notice{font-size:11px;color:var(--muted);margin-top:8px}
+@media (max-width:720px){ .row,.tools{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>📺 Mis Canales PRO</h1>
+  <p class="subtitle">Versión pro: orden manual, añadir canales, borrar rápido, importar y exportar copia de seguridad.</p>
+  <div class="badge">PRO · Backup · Brave · Drag</div>
+</div>
+
+<div class="cardbox">
+  <div class="tools">
+    <button class="toolbtn secondary" onclick="exportChannels()">Exportar copia</button>
+    <label class="toolbtn secondary" style="display:flex;align-items:center;justify-content:center;cursor:pointer">
+      Importar copia
+      <input id="importFile" type="file" accept=".json" style="display:none" onchange="importChannels(event)">
+    </label>
+  </div>
+  <div class="notice">Puedes guardar tus canales en un archivo JSON y restaurarlos cuando quieras.</div>
+</div>
+
+<div class="cardbox">
+  <input id="search" class="search" placeholder="Buscar canal..." oninput="render()">
+  <div class="filters" id="filters"></div>
+</div>
+
+<div id="list" class="list"></div>
+<div id="empty" class="empty" style="display:none">No hay canales para ese filtro.</div>
+
+<div id="addSection" class="cardbox" style="margin-top:18px">
+  <h2 style="font-size:16px">Añadir canal</h2>
+  <div class="row" style="margin-top:8px">
+    <input id="newName" placeholder="Nombre del canal">
+    <input id="newHandle" placeholder="Handle o usuario">
+  </div>
+  <div class="row" style="margin-top:8px">
+    <input id="newUrl" placeholder="Enlace del canal de YouTube">
+    <input id="newCat" placeholder="Categoría">
+  </div>
+  <button class="save" onclick="addChannel()">Guardar canal</button>
+</div>
+
+<div class="small">
+  La app intenta abrir cada canal en Brave primero. Si Android no lo permite, abre el enlace normal como alternativa.
+</div>
+
+<script>
+const STORAGE_KEY = "mis_canales_pro_v1";
+const seedChannels = [{"id": 1, "name": "Rimembah", "cat": "Documentales", "handle": "Rimembah", "url": "https://www.youtube.com/@Rimembah"}, {"id": 2, "name": "RimembahStuff", "cat": "Entretenimiento", "handle": "rimembahstuff", "url": "https://www.youtube.com/@rimembahstuff"}, {"id": 3, "name": "Radio Sporting", "cat": "Deporte", "handle": "radiosporting", "url": "https://www.youtube.com/@radiosporting"}, {"id": 4, "name": "Roca Project", "cat": "Podcast", "handle": "rocaproject", "url": "https://www.youtube.com/@rocaproject"}, {"id": 5, "name": "The Wild Project", "cat": "Podcast", "handle": "TheWildProject", "url": "https://www.youtube.com/@TheWildProject"}];
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || { channels: seedChannels };
+const currentFilter = { value: "Todos" };
+let dragIndex = null;
+
+function save(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getCategories(){
+  const set = new Set(["Todos"]);
+  state.channels.forEach(c => set.add(c.cat || "Otros"));
+  return Array.from(set);
+}
+
+function renderFilters(){
+  const wrap = document.getElementById("filters");
+  const cats = getCategories();
+  wrap.innerHTML = cats.map(cat => `<button class="filter ${cat===currentFilter.value ? "active" : ""}" onclick="filterCards('${String(cat).replaceAll("'", "\\'")}', this)">${cat}</button>`).join("");
+}
+
+function normalizeHandle(url, handle){
+  const cleanHandle = (handle || "").trim().replace(/^@/, "");
+  if (cleanHandle) return cleanHandle;
+  try {
+    const u = new URL(url);
+    const parts = u.pathname.split("/").filter(Boolean);
+    const last = parts[parts.length-1] || "";
+    return last.replace(/^@/, "");
+  } catch(e){
+    return "";
+  }
+}
+
+function addChannel(){
+  const name = document.getElementById("newName").value.trim();
+  const handle = document.getElementById("newHandle").value.trim();
+  const url = document.getElementById("newUrl").value.trim();
+  const cat = document.getElementById("newCat").value.trim() || "Otros";
+  if(!name || !url) return alert("Pon al menos nombre y enlace.");
+  state.channels.unshift({
+    id: Date.now(),
+    name,
+    handle: normalizeHandle(url, handle),
+    url,
+    cat
+  });
+  document.getElementById("newName").value = "";
+  document.getElementById("newHandle").value = "";
+  document.getElementById("newUrl").value = "";
+  document.getElementById("newCat").value = "";
+  save();
+  render();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function deleteChannel(id){
+  if(!confirm("¿Borrar este canal?")) return;
+  state.channels = state.channels.filter(c => c.id !== id);
+  save();
+  render();
+}
+
+function openChannel(url){
+  const intent = "intent://" + url.replace("https://", "") + "#Intent;package=com.brave.browser;scheme=https;end";
+  let fallbackUsed = false;
+  const fallback = setTimeout(() => {
+    fallbackUsed = true;
+    window.open(url, "_blank");
+  }, 700);
+
+  try {
+    window.location.href = intent;
+    setTimeout(() => {
+      if (!fallbackUsed) clearTimeout(fallback);
+    }, 300);
+  } catch (e) {
+    clearTimeout(fallback);
+    window.open(url, "_blank");
+  }
+}
+
+function filterCards(cat, btn){
+  currentFilter.value = cat;
+  document.querySelectorAll('.filter').forEach(x => x.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function exportChannels(){
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    channels: state.channels
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mis_canales_backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importChannels(event){
+  const file = event.target.files && event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(){
+    try {
+      const parsed = JSON.parse(reader.result);
+      const channels = Array.isArray(parsed) ? parsed : parsed.channels;
+      if(!Array.isArray(channels)) throw new Error("Formato no válido");
+      state.channels = channels.map((c, i) => ({
+        id: c.id || Date.now() + i,
+        name: c.name || "Canal",
+        handle: c.handle || normalizeHandle(c.url || "", ""),
+        url: c.url || "https://youtube.com",
+        cat: c.cat || "Otros"
+      }));
+      save();
+      render();
+      alert("Copia importada.");
+    } catch(e) {
+      alert("No pude importar ese archivo.");
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+function renderList(){
+  const q = (document.getElementById('search').value || '').toLowerCase().trim();
+  const list = document.getElementById("list");
+  const data = state.channels.slice();
+
+  const filtered = data.filter(c => {
+    const okFilter = currentFilter.value === "Todos" || (c.cat || "Otros") === currentFilter.value;
+    const okSearch = !q || c.name.toLowerCase().includes(q) || (c.cat || "").toLowerCase().includes(q);
+    return okFilter && okSearch;
+  });
+
+  list.innerHTML = "";
+  filtered.forEach((c, visibleIndex) => {
+    const realIndex = state.channels.findIndex(x => x.id === c.id);
+    const row = document.createElement("button");
+    row.className = "row-item";
+    row.draggable = true;
+    row.innerHTML = `
+      <img class="avatar" src="https://unavatar.io/youtube/${c.handle || ""}" alt="${c.name}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+      <div class="thumb-fallback" style="display:none">${(c.name || "?")[0].toUpperCase()}</div>
+      <div class="main">
+        <div class="title">${c.name}</div>
+        <div class="meta">${c.cat || "Otros"}</div>
+      </div>
+      <div class="actions">
+        <button type="button" class="mini" onclick="event.stopPropagation();deleteChannel(${c.id || 0})">✕</button>
+      </div>
+    `;
+    row.onclick = () => openChannel(c.url);
+    row.ondragstart = () => dragIndex = realIndex;
+    row.ondragover = e => e.preventDefault();
+    row.ondrop = () => {
+      const moved = state.channels.splice(dragIndex, 1)[0];
+      state.channels.splice(realIndex, 0, moved);
+      save();
+      render();
+    };
+    list.appendChild(row);
+  });
+
+  document.getElementById('empty').style.display = filtered.length ? 'none' : '';
+}
+
+function render(){
+  renderFilters();
+  renderList();
+}
+
+if ('serviceWorker' in navigator) {
+ navigator.serviceWorker.register('./service-worker.js').catch(function(){});
+}
+
+render();
+</script>
+</body>
+</html>
